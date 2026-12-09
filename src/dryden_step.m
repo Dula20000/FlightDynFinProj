@@ -4,8 +4,10 @@ function G = dryden_step(G, V, S, b, h, method, n)
 %       g      = [u_g v_g w_g p_g q_g r_g]  (m/s and rad/s, body axes)
 %       zw, zv = internal filter states of the q_g and r_g filters (exact)
 %       w_prev, v_prev = previous-step w_g, v_g (Euler form)
-%   using airspeed V [m/s], scales S from DRYDEN_SCALES, reference span b [m]
-%   and step h [s]. n (optional) is a 6x1 standard normal vector.
+%   using airspeed V [m/s], scales S from DRYDEN_SCALES, reference lengths
+%   b = [b_p, b_qr] [m] and step h [s]. Per the course update, b_p is the fin
+%   span and b_qr is the rocket length. A scalar b is used for all three.
+%   n (optional) is a 6x1 standard normal vector.
 %
 %   Continuous model (MIL-F-8785C, as given in the course):
 %       du_g = -a_u u_g dt + sig_u sqrt(2 a_u) dW,     a_u = V/L_u  (same for v, w)
@@ -34,9 +36,10 @@ V = max(V, 1e-3);
 
 g  = G.g;
 au = V/S.L_u; av = V/S.L_v; aw = V/S.L_w;
-ap = pi*V/(4*b); sp = 0.954*S.sig_w/(S.L_w*b^2)^(1/3);
-cq = pi*V/(4*b); kq = pi/(4*b);
-cr = pi*V/(3*b); kr = pi/(3*b);
+if numel(b) == 2, bp = b(1); bq = b(2); else, bp = b; bq = b; end
+ap = pi*V/(4*bp); sp = 0.954*S.sig_w/(S.L_w*bp^2)^(1/3);
+cq = pi*V/(4*bq); kq = pi/(4*bq);
+cr = pi*V/(3*bq); kr = pi/(3*bq);
 
 if strcmpi(method, 'exact')
     u = ou_exact(g(1), au, S.sig_u, h, n(1));

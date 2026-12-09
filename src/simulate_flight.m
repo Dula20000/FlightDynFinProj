@@ -5,6 +5,9 @@ function res = simulate_flight(P, opts)
 %   P.sim.h_target, reaches apogee, hits the ground or exceeds t_max.
 %   opts.log_every : keep every n-th step in the time history (default 10)
 %   opts.gust_method : 'exact' (default) or 'euler'
+%   opts.planar      : true removes the lateral inputs (v, p, r gusts and the
+%                      north rail tilt), which reduces the model to the 2-D
+%                      east-west pitch-plane case used to check SIMULATE_2D
 %
 %   Integration scheme per step h (Strang splitting):
 %     1. Dryden gust states advanced with their exact O-U transition.
@@ -17,22 +20,24 @@ function res = simulate_flight(P, opts)
 if nargin < 2, opts = struct(); end
 if ~isfield(opts, 'log_every'), opts.log_every = 10; end
 if ~isfield(opts, 'gust_method'), opts.gust_method = 'exact'; end
+if ~isfield(opts, 'planar'), opts.planar = false; end
 
 veh = build_vehicle(P);
 wE  = 7.2921150e-5;
 dt  = P.sim.dt;
-b   = P.turb.b;
+b   = [P.turb.b_p, P.turb.b_qr];
 L   = P.launch;
 h0  = L.h;
 
 %% Launch rail (1-D motion along a rail fixed to the rotating Earth)
 r0e = lla2ecef(L.lat, L.lon, L.h);
 Cne = ned2ecef_dcm(L.lat, L.lon);
-el = deg2rad(L.elev); az = deg2rad(L.az);
-u_ned = [cos(el)*cos(az); cos(el)*sin(az); -sin(el)];
+tn = L.tilt_n; if opts.planar, tn = 0; end
+u_ned = [tand(tn); tand(L.tilt_e); -1];  u_ned = u_ned/norm(u_ned);
 u_e   = Cne * u_ned;
-% body axes on the rail: x along the rail, y horizontal to the right
-y_ned = [-sin(az); cos(az); 0];
+% body axes on the rail: x along the rail, y horizontal (south for a
+% vertical rail, matching the 2-D convention), z = x cross y
+y_ned = cross([0;1;0], u_ned);  y_ned = y_ned/norm(y_ned);
 z_ned = cross(u_ned, y_ned);
 Cbe   = Cne * [u_ned, y_ned, z_ned];
 % effective gravity along the rail (gravity + centrifugal, Earth-fixed frame)
@@ -45,7 +50,7 @@ while s < L.rail
     f = max(0, 1 - t/veh.eng.t_burn);
     m = mass_state(veh.M, f);
     T = veh.eng.T_sl + (veh.eng.pe - pa0)*veh.eng.Ae;
-    D = aero_loads(veh, [sd; 0; 0], rho0, a0, 0);
+    D = aero_loads(veh, [sd; 0; 0], rho0, a0, 0, veh.eng.Ae);
     acc = (T + D(1))/m + g_par;
     acc = max(acc, 0);                 % held on the pad until T > weight
     sd = sd + acc*dt;  s = s + sd*dt;  t = t + dt;
@@ -72,7 +77,7 @@ nmax = ceil((P.sim.t_max - t)/dt) + 1;
 nlog = ceil(nmax/opts.log_every) + 2;
 LOG = nan(nlog, 16);
 il = 0; k = 0;
-res.reached = false; res.event = 'tmax';
+res.reached = false; res.event = 'tmax'; res.apogee = false;
 [~, aux] = rocket_deriv(t, x, veh, G.g);
 h_prev = aux.h; maxAlpha = 0; maxQ = 0; hMax = aux.h;
 while t < P.sim.t_max
@@ -80,6 +85,7 @@ while t < P.sim.t_max
     if turbOn
         S = dryden_scales(max(aux.h - h0, 0), P.turb.severity);
         G = dryden_step(G, aux.V, S, b, dt, opts.gust_method);
+        if opts.planar, G.g([2 4 6]) = 0; end
     end
     % 2-4. split integration
     x = damp_half(x, aux, G.g, veh, dt/2);
@@ -93,7 +99,7 @@ while t < P.sim.t_max
     [~, aux] = rocket_deriv(t, x, veh, G.g);
     x = damp_half(x, aux, G.g, veh, dt/2);
 
-    maxAlpha = max(maxAlpha, aux.alpha);
+    if aux.qbar > 1000, maxAlpha = max(maxAlpha, aux.alpha); end   % ignore near-apogee
     maxQ = max(maxQ, aux.qbar);
     hMax = max(hMax, aux.h);
     if mod(k, opts.log_every) == 0
@@ -116,6 +122,7 @@ while t < P.sim.t_max
     % and then climb again while the engine is still running
     if t > max(t_rail + 1, veh.eng.t_burn) && vup < 0
         if ~res.reached, res.event = 'apogee'; end
+        res.apogee = true;
         break
     end
     if aux.h < h0 - 50
@@ -146,6 +153,11 @@ else
     res.t35 = NaN; res.lat35 = NaN; res.lon35 = NaN; res.V35 = NaN;
     res.north35 = NaN; res.east35 = NaN;
 end
+% position at apogee (end of flight) relative to the pad [m]
+d = Cne' * (lla2ecef(aux.lat, aux.lon, h0) - r0e);
+res.t_apo = t; res.h_apo = aux.h - h0;
+res.east_apo = d(2); res.north_apo = d(1);
+res.lat_apo = aux.lat; res.lon_apo = aux.lon;
 end
 
 % ------------------------------------------------------------------------

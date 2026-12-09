@@ -14,7 +14,9 @@ rng(367);
 %% 1. Verification at a fixed condition
 h_agl = 1000;            % m
 V     = 150;             % m/s
-b     = 0.8;             % rocket fin span used as the reference span [m]
+bp    = 0.8*sqrt(2);     % fin span, length scale of the p gust [m]
+bq    = 8.0;             % rocket length, length scale of the q and r gusts [m]
+b     = [bp bq];
 dt    = 0.01;  Tend = 1200;
 S = dryden_scales(h_agl, 'moderate');
 n = round(Tend/dt);
@@ -26,10 +28,10 @@ for k = 1:n
 end
 t = (1:n)'*dt;
 
-aw = V/S.L_w; ap = pi*V/(4*b); ar = pi*V/(3*b);
-sig_p = 0.954*S.sig_w/(S.L_w*b^2)^(1/3);
-sig_q = pi/(4*b)*S.sig_w*sqrt(aw/(aw + ap));       % stationary RMS of q_g
-sig_r = pi/(3*b)*S.sig_v*sqrt((V/S.L_v)/((V/S.L_v) + ar));
+aw = V/S.L_w; aq = pi*V/(4*bq); ar = pi*V/(3*bq);
+sig_p = 0.954*S.sig_w/(S.L_w*bp^2)^(1/3);
+sig_q = pi/(4*bq)*S.sig_w*sqrt(aw/(aw + aq));      % stationary RMS of q_g
+sig_r = pi/(3*bq)*S.sig_v*sqrt((V/S.L_v)/((V/S.L_v) + ar));
 theory = [S.sig_u S.sig_v S.sig_w sig_p sig_q sig_r];
 sample = std(X(round(10/dt):end, :));
 names = {'u_g [m/s]','v_g [m/s]','w_g [m/s]','p_g [rad/s]','q_g [rad/s]','r_g [rad/s]'};
@@ -67,8 +69,8 @@ save_fig(fig, 'a2_gust_psd');
 %% 2. Exact versus Euler-Maruyama at rocket speeds
 V2 = 1000; dt2 = 0.01; n2 = 300;
 S2 = dryden_scales(15000, 'severe');
-fprintf('\nAt V = %.0f m/s, b = %.1f m, h = %.2f s: a_p*h = %.2f (Euler needs < 2)\n', ...
-        V2, b, dt2, pi*V2/(4*b)*dt2);
+fprintf('\nAt V = %.0f m/s, b_p = %.2f m, h = %.2f s: a_p*h = %.2f (Euler needs < 2)\n', ...
+        V2, bp, dt2, pi*V2/(4*bp)*dt2);
 Ge.g = zeros(1,6); Ge.w_prev = 0; Ge.v_prev = 0; Gx = Ge;
 Pe = zeros(n2,2); Px = Pe;
 for k = 1:n2

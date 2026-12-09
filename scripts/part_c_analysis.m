@@ -1,12 +1,11 @@
-%PART_C_ANALYSIS Part (c): probability of and location for reaching 35 km.
-%   Loads every chunk in results/mc_chunks (written by MC_CHUNK or
-%   PART_C_MONTE_CARLO), merges them by case, and reports for each mass
-%   layout and turbulence severity:
+%PART_C_ANALYSIS Part (c): apogee statistics from the Monte Carlo chunks.
+%   Loads every chunk in results/mc_chunks, merges them by case, and reports
+%   for each model and turbulence severity:
 %     * P(reach 35 km) with a 95% Wilson confidence interval
-%     * mean location of the 35 km crossing and its scatter (1-sigma and the
-%       95% error ellipse), in km east/north of the pad and in lat/lon
-%     * apogee statistics for flights that did not reach 35 km
-%   Writes results/part_c_summary.csv and figures c1 to c3.
+%     * apogee altitude: mean and 95% bounds (2.5th and 97.5th percentiles)
+%     * lateral (east) position at apogee: mean and 95% bounds
+%     * for the 3-D runs, the east/north scatter with its 95% ellipse
+%   Writes results/part_c_summary.csv and figures c1 to c4.
 
 clear; close all;
 here = fileparts(mfilename('fullpath'));
@@ -15,13 +14,12 @@ cdir = fullfile(here, '..', 'results', 'mc_chunks');
 files = dir(fullfile(cdir, '*.mat'));
 if isempty(files), error('No Monte Carlo chunks found in %s', cdir); end
 
-layouts = {'aft', 'nose'};
 sevs = {'none', 'light', 'moderate', 'severe'};
-col = [0.4 0.4 0.4; 0.30 0.60 0.90; 0.95 0.60 0.10; 0.80 0.15 0.15];
+col = [0.45 0.45 0.45; 0.30 0.60 0.90; 0.95 0.60 0.10; 0.80 0.15 0.15];
 C = struct();
 for f = 1:numel(files)
     D = load(fullfile(cdir, files(f).name));
-    R = D.R; key = [R.layout '_' R.severity];
+    R = D.R; key = ['m' R.model '_' R.severity];
     if ~isfield(C, key), C.(key) = R;
     else
         fn = fieldnames(R);
@@ -34,106 +32,99 @@ for f = 1:numel(files)
     end
 end
 
-P0 = rocket_params();
+%% Summary table
 csv = fullfile(here, '..', 'results', 'part_c_summary.csv');
 fid = fopen(csv, 'w');
-fprintf(fid, 'layout,severity,N,P_reach,CI95_low,CI95_high,tumbled_frac,mean_east_km,mean_north_km,std_east_km,std_north_km,mean_lat,mean_lon,mean_t35_s,median_max_alt_km_if_not_reached\n');
-fprintf('\n%-5s %-9s %5s %8s %17s %9s %20s %16s\n', 'mass', 'severity', 'N', 'P(35km)', '95% CI', 'tumbled', 'mean E, N [km]', '1-sig E, N [km]');
-for i = 1:2
+fprintf(fid, ['model,severity,N,P_reach35,CI95_low,CI95_high,' ...
+    'apogee_mean_km,apogee_p2.5_km,apogee_p97.5_km,apogee_std_km,' ...
+    'east_mean_m,east_p2.5_m,east_p97.5_m,east_std_m,north_mean_m,north_std_m,t_apo_mean_s\n']);
+fprintf('\n%-3s %-9s %4s %7s | %-27s | %-30s\n', 'mdl', 'severity', 'N', 'P(35)', ...
+        'apogee km: mean [95%]', 'east at apogee m: mean [95%]');
+mdls = {'2d', '3d'};
+for im = 1:2
     for j = 1:4
-        key = [layouts{i} '_' sevs{j}];
+        key = ['m' mdls{im} '_' sevs{j}];
         if ~isfield(C, key), continue; end
-        R = C.(key); n = R.N; k = sum(R.reached);
-        [p, lo, hi] = wilson(k, n);
-        ok = R.reached;
-        mE = mean(R.east35(ok)); mN = mean(R.north35(ok));
-        sE = std(R.east35(ok));  sN = std(R.north35(ok));
-        mlat = mean(R.lat35(ok)); mlon = mean(R.lon35(ok));
-        apo = NaN;
-        if any(~ok), apo = median(R.h_max(~ok) - P0.launch.h)/1e3; end
-        fprintf('%-5s %-9s %5d %8.3f   [%5.3f, %5.3f] %9.3f   %7.2f, %7.2f   %6.2f, %6.2f\n', ...
-                layouts{i}, sevs{j}, n, p, lo, hi, mean(R.tumbled), mE, mN, sE, sN);
-        fprintf(fid, '%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.5f,%.5f,%.2f,%.3f\n', ...
-                layouts{i}, sevs{j}, n, p, lo, hi, mean(R.tumbled), mE, mN, sE, sN, ...
-                mlat, mlon, mean(R.t35(ok)), apo);
+        R = C.(key); n = R.N;
+        [p, lo, hi] = wilson(sum(R.reached), n);
+        ha = R.h_apo/1e3; ea = R.east_apo;
+        hb = pct(ha, [2.5 97.5]); eb = pct(ea, [2.5 97.5]);
+        fprintf('%-3s %-9s %4d %7.3f | %6.2f [%6.2f, %6.2f]     | %7.0f [%7.0f, %7.0f]\n', ...
+                mdls{im}, sevs{j}, n, p, mean(ha), hb, mean(ea), eb);
+        fprintf(fid, '%s,%s,%d,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f\n', ...
+                mdls{im}, sevs{j}, n, p, lo, hi, mean(ha), hb, std(ha), mean(ea), eb, std(ea), ...
+                mean(R.north_apo), std(R.north_apo), mean(R.t_apo));
     end
 end
 fclose(fid);
 fprintf('Summary written to %s\n', csv);
 
-%% Figure c1: 35 km crossing points (stable layout)
-fig = figure('Position', [100 100 1000 450]);
-subplot(1,2,1); hold on; leg = {};
-for j = 1:4
-    key = ['nose_' sevs{j}];
-    if ~isfield(C, key), continue; end
-    R = C.(key); ok = R.reached;
-    plot(R.east35(ok), R.north35(ok), '.', 'Color', col(j,:), 'MarkerSize', 8);
-    leg{end+1} = sevs{j}; %#ok<SAGROW>
-end
-for j = 1:4
-    key = ['nose_' sevs{j}];
-    if ~isfield(C, key), continue; end
-    R = C.(key); ok = R.reached;
-    if sum(ok) > 3, ellipse95(R.east35(ok), R.north35(ok), col(j,:)); end
-end
-plot(0, 0, 'k^', 'MarkerFaceColor', 'k');
-axis equal; grid on; xlabel('east of pad [km]'); ylabel('north of pad [km]');
-legend(leg, 'Location', 'best'); title('35 km crossing, masses from nose');
-subplot(1,2,2); hold on;
-for j = 1:4
-    key = ['nose_' sevs{j}];
-    if ~isfield(C, key), continue; end
-    R = C.(key); ok = R.reached;
-    plot(R.lon35(ok), R.lat35(ok), '.', 'Color', col(j,:), 'MarkerSize', 8);
-end
-plot(P0.launch.lon, P0.launch.lat, 'k^', 'MarkerFaceColor', 'k');
-grid on; xlabel('longitude [deg]'); ylabel('latitude [deg]'); title('Geodetic position');
-save_fig(fig, 'c1_35km_footprint');
-
-%% Figure c2: probability of reaching 35 km by case
-fig = figure('Position', [100 100 700 380]); hold on;
-xt = {};
-x = 0;
-for i = 1:2
+%% c1 / c2: histograms of lateral position and altitude at apogee (2-D)
+quant = {'east_apo', 1e-3, 'east of pad at apogee [km]', 'c1_lateral_at_apogee_hist';
+         'h_apo',    1e-3, 'apogee altitude above pad [km]', 'c2_apogee_altitude_hist'};
+for qi = 1:2
+    fig = figure('Position', [100 100 1000 700]);
     for j = 1:4
-        key = [layouts{i} '_' sevs{j}];
+        key = ['m2d_' sevs{j}];
         if ~isfield(C, key), continue; end
-        R = C.(key); [p, lo, hi] = wilson(sum(R.reached), R.N);
-        x = x + 1;
-        bar(x, p, 'FaceColor', col(j,:));
-        plot([x x], [lo hi], 'k', 'LineWidth', 1.5);
-        xt{end+1} = sprintf('%s %s', layouts{i}, sevs{j}); %#ok<SAGROW>
+        y = C.(key).(quant{qi,1}) * quant{qi,2};
+        subplot(2,2,j);
+        [cnt, ctr] = hist(y, 25);
+        bar(ctr, cnt, 1, 'FaceColor', col(j,:), 'EdgeColor', 'w');
+        hold on; yl = [0 1.1*max(cnt)];
+        b = pct(y, [2.5 97.5]);
+        plot(mean(y)*[1 1], yl, 'k-', 'LineWidth', 2);
+        plot(b(1)*[1 1], yl, 'k--', 'LineWidth', 1.5);
+        plot(b(2)*[1 1], yl, 'k--', 'LineWidth', 1.5);
+        ylim(yl); grid on; xlabel(quant{qi,3}); ylabel('flights');
+        title(sprintf('%s (N = %d): mean %.2f, 95%% [%.2f, %.2f]', sevs{j}, numel(y), mean(y), b));
     end
+    save_fig(fig, quant{qi,4});
 end
-set(gca, 'XTick', 1:x, 'XTickLabel', xt, 'XTickLabelRotation', 30); ylim([0 1.05]); grid on;
-ylabel('P(reach 35 km)'); title('Probability of reaching 35 km (95% Wilson CI)');
-save_fig(fig, 'c2_probability');
 
-%% Figure c3: apogee/maximum altitude for the as-written layout, and max alpha
-fig = figure('Position', [100 100 1000 380]);
-subplot(1,2,1); hold on; leg = {};
+%% c3: joint lateral-altitude distribution at apogee (2-D)
+fig = figure('Position', [100 100 700 500]); hold on; leg = {};
 for j = 1:4
-    key = ['aft_' sevs{j}];
+    key = ['m2d_' sevs{j}];
     if ~isfield(C, key), continue; end
     R = C.(key);
-    hh = sort((R.h_max - P0.launch.h)/1e3);
-    plot(hh, (1:numel(hh))/numel(hh), 'Color', col(j,:), 'LineWidth', 1.5);
+    plot(R.east_apo/1e3, R.h_apo/1e3, '.', 'Color', col(j,:), 'MarkerSize', 9);
     leg{end+1} = sevs{j}; %#ok<SAGROW>
 end
-grid on; xlabel('maximum altitude AGL [km]'); ylabel('CDF');
-title('Masses from aft (as written): max altitude'); legend(leg, 'Location', 'southeast');
-subplot(1,2,2); hold on; leg = {};
 for j = 1:4
-    key = ['nose_' sevs{j}];
+    key = ['m2d_' sevs{j}];
     if ~isfield(C, key), continue; end
-    R = C.(key); ok = R.reached;
-    hh = sort(R.t35(ok));
-    plot(hh, (1:numel(hh))/numel(hh), 'Color', col(j,:), 'LineWidth', 1.5);
-    leg{end+1} = sevs{j}; %#ok<SAGROW>
+    R = C.(key);
+    if R.N > 3, ellipse95(R.east_apo/1e3, R.h_apo/1e3, col(j,:)); end
 end
-grid on; xlabel('time to 35 km [s]'); ylabel('CDF');
-title('Masses from nose: time to reach 35 km'); legend(leg, 'Location', 'southeast');
-save_fig(fig, 'c3_altitude_and_time');
+grid on; xlabel('east of pad at apogee [km]'); ylabel('apogee altitude [km]');
+legend(leg, 'Location', 'best'); title('Joint distribution at apogee (2-D), 95% ellipses');
+save_fig(fig, 'c3_joint_apogee');
+
+%% c4: 3-D apogee scatter (east, north) with 95% ellipse
+have3d = false;
+fig = figure('Position', [100 100 700 600]); hold on; leg = {};
+for j = 1:4
+    key = ['m3d_' sevs{j}];
+    if ~isfield(C, key), continue; end
+    have3d = true; R = C.(key);
+    plot(R.east_apo/1e3, R.north_apo/1e3, '.', 'Color', col(j,:), 'MarkerSize', 9);
+    leg{end+1} = sprintf('%s (N = %d)', sevs{j}, R.N); %#ok<SAGROW>
+end
+for j = 1:4
+    key = ['m3d_' sevs{j}];
+    if ~isfield(C, key), continue; end
+    R = C.(key);
+    ellipse95(R.east_apo/1e3, R.north_apo/1e3, col(j,:));
+    plot(mean(R.east_apo)/1e3, mean(R.north_apo)/1e3, '+', 'Color', col(j,:), ...
+         'MarkerSize', 14, 'LineWidth', 2);
+end
+plot(0, 0, 'k^', 'MarkerFaceColor', 'k', 'MarkerSize', 9);
+axis equal; grid on; xlabel('east of pad [km]'); ylabel('north of pad [km]');
+if have3d
+    legend(leg, 'Location', 'best');
+    title('3-D model: position at apogee, mean (+) and 95% ellipse, pad at triangle');
+    save_fig(fig, 'c4_apogee_scatter_3d');
+end
 
 save('-v7', fullfile(here, '..', 'results', 'part_c_merged.mat'), 'C');

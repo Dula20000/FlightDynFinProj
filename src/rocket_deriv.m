@@ -25,10 +25,11 @@ f = max(0, 1 - t / veh.eng.t_burn);
 % air-relative velocity in body axes (gust subtracted)
 v_rel_I = v - [-wE*r(2); wE*r(1); 0];
 vb = Cbi' * v_rel_I - gust(1:3)';
-[Fa, Ma, Cq, Cp, info] = aero_loads(veh, vb, rho, asnd, xcg);
+on = t < veh.eng.t_burn;
+[Fa, Ma, Cq, Cp, info] = aero_loads(veh, vb, rho, asnd, xcg, on*veh.eng.Ae);
 
 % thrust with ambient-pressure correction, along +x body through the CG
-if t < veh.eng.t_burn
+if on
     T = veh.eng.T_sl + (veh.eng.pe - pa) * veh.eng.Ae;
     mdot = veh.eng.mdot;
 else

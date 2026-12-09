@@ -1,9 +1,0 @@
-layout,severity,N,P_reach,CI95_low,CI95_high,tumbled_frac,mean_east_km,mean_north_km,std_east_km,std_north_km,mean_lat,mean_lon,mean_t35_s,median_max_alt_km_if_not_reached
-aft,none,100,0.0000,0.0000,0.0370,1.0000,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0.735
-aft,light,200,0.0000,0.0000,0.0188,1.0000,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0.703
-aft,moderate,200,0.0000,0.0000,0.0188,1.0000,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0.624
-aft,severe,200,0.0000,0.0000,0.0188,1.0000,NaN,NaN,NaN,NaN,NaN,NaN,NaN,0.565
-nose,none,100,1.0000,0.9630,1.0000,0.0000,7.164,-0.010,0.500,0.036,30.28359,-97.65809,56.86,NaN
-nose,light,300,1.0000,0.9874,1.0000,0.0000,7.235,-0.079,0.862,0.818,30.28296,-97.65735,56.73,NaN
-nose,moderate,300,1.0000,0.9874,1.0000,0.0000,7.267,-0.073,1.294,1.590,30.28302,-97.65702,56.76,NaN
-nose,severe,300,1.0000,0.9874,1.0000,0.0000,7.317,-0.028,2.000,2.440,30.28342,-97.65650,57.18,NaN

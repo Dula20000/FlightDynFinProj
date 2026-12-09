@@ -46,7 +46,23 @@ V.x_plan = (g.d*g.L_body*(g.L_aft + g.L_body/2) + ...
            0.5*g.d*g.L_nose*1.33*(V.L - 0.55*g.L_nose)) / V.A_plan;
 V.Cdc    = 1.2;
 
-%% Drag
+%% Drag build-up (Barrowman 1967 / OpenRocket technical documentation)
+% tangent-ogive wetted area by numerical integration of the profile
+rho_o = (R^2 + g.L_nose^2) / (2*R);            % ogive radius
+xs = linspace(0, g.L_nose, 200);
+ys = sqrt(rho_o^2 - (g.L_nose - xs).^2) + R - rho_o;
+dy = gradient(ys, xs);
+V.S_wet_nose = trapz(xs, 2*pi*ys.*sqrt(1 + dy.^2));
+V.S_wet_body = V.S_wet_nose + pi*g.d*g.L_body;
+V.S_wet_fins = 2*N*0.5*(cr + ct)*s;            % both faces of every fin
+V.fineness   = (g.L_nose + g.L_body) / g.d;
+V.L_wet      = g.L_nose + g.L_body;            % length for the Reynolds number
+V.t_fin      = g.t_fin;
+V.c_fin      = 0.5*(cr + ct);
+V.A_fin_front = N * g.t_fin * s;               % leading-edge and trailing-edge area
+V.phi_nose   = atan(R / g.L_nose);             % equivalent cone half-angle
+V.A_base     = V.A_ref;                        % body base, engine section ignored
+V.rough      = P.aero.rough;
 V.CD_scale = P.aero.CD_scale;
 V.jet_damping = P.aero.jet_damping;
 
@@ -61,11 +77,13 @@ M.r      = P.mass.r_gyr;
 V.M = M;
 V.m_prop0 = sum(M.m_prop);
 
-%% Engine: isentropic nozzle, perfectly expanded at sea level
+%% Engine: isentropic nozzle, perfectly expanded at sea level (Canvas update)
 pr = P.prop;
 gam = pr.gamma;
-Rg  = 8314.462618 / pr.Mw;
-eps = pr.eps;
+Rg  = 8314.46 / pr.Mw;
+Ae  = pi * g.d_exit^2 / 4;
+At  = pi * g.d_throat^2 / 4;
+eps = Ae / At;                            % 3.615
 % exit Mach from the area ratio (supersonic root, bisection)
 f  = @(Me) (1./Me) .* ((2/(gam+1)) * (1 + (gam-1)/2*Me.^2)).^((gam+1)/(2*(gam-1))) - eps;
 lo = 1.0001; hi = 15;
@@ -75,15 +93,19 @@ for k = 1:80
 end
 Me = 0.5*(lo + hi);
 Te = pr.Tt / (1 + (gam-1)/2*Me^2);
+pt = pr.p_e * (1 + (gam-1)/2*Me^2)^(gam/(gam-1));   % chamber (total) pressure
+V.eng.eps = eps;
 V.eng.Me = Me;
 V.eng.Ve = Me * sqrt(gam*Rg*Te);
 V.eng.pe = pr.p_e;
-V.eng.pt = pr.p_e * (1 + (gam-1)/2*Me^2)^(gam/(gam-1));
-V.eng.Ae = pi * g.d_exit^2 / 4;
-V.eng.At = V.eng.Ae / eps;
-V.eng.T_sl = pr.T_sl;
-V.eng.mdot = pr.T_sl / V.eng.Ve;          % p_e = p_a(0) so T(0) = mdot Ve
+V.eng.pt = pt;
+V.eng.Ae = Ae;
+V.eng.At = At;
+% choked mass flow through the throat
+V.eng.mdot = At*pt/sqrt(pr.Tt) * sqrt(gam/Rg) * ((gam+1)/2)^(-(gam+1)/(2*(gam-1)));
+V.eng.T_sl = V.eng.mdot * V.eng.Ve;       % = 15.5 kN, since p_e = p_a(0)
+V.eng.T_sl_spec = pr.T_sl;
 V.eng.t_burn = V.m_prop0 / V.eng.mdot;
 V.eng.Isp_sl = V.eng.Ve / 9.80665;
-V.eng.Isp_vac = (pr.T_sl + pr.p_e*V.eng.Ae) / V.eng.mdot / 9.80665;
+V.eng.Isp_vac = (V.eng.T_sl + pr.p_e*Ae) / V.eng.mdot / 9.80665;
 end

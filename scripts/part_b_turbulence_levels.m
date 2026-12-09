@@ -16,7 +16,7 @@ clear; close all;
 here = fileparts(mfilename('fullpath'));
 addpath(fullfile(here, '..', 'src'));
 ft = 0.3048;
-b  = 0.8;
+b  = 0.8*sqrt(2);             % fin span (p gust); q gust uses the rocket length
 sev = {'light', 'moderate', 'severe'};
 col = [0.30 0.60 0.90; 0.95 0.60 0.10; 0.80 0.15 0.15];
 
@@ -58,7 +58,7 @@ for i = 1:numel(hg)
     FP(i,:) = pi*Vg/(4*b) / (2*pi);                % p_g, q_g corner frequency [Hz]
 end
 
-nomfile = fullfile(here, '..', 'results', 'nominal_nose.mat');
+nomfile = fullfile(here, '..', 'results', 'nominal.mat');
 haveNom = exist(nomfile, 'file') == 2;
 if haveNom, Nm = load(nomfile); end
 
@@ -67,18 +67,18 @@ subplot(1,2,1);
 contourf(Vg, hg/1e3, log10(max(SA, 1e-3)), 30, 'LineStyle', 'none'); colorbar;
 hold on; xlabel('airspeed V [m/s]'); ylabel('altitude [km]');
 title('log_{10} \sigma_\alpha [deg], moderate');
-if haveNom, plot(Nm.res.V, (Nm.res.h - Nm.P.launch.h)/1e3, 'w', 'LineWidth', 2); end
+if haveNom, plot(Nm.res.V, Nm.res.h/1e3, 'w', 'LineWidth', 2); end
 subplot(1,2,2);
 contourf(Vg, hg/1e3, log10(FC), 30, 'LineStyle', 'none'); colorbar;
 hold on; xlabel('airspeed V [m/s]'); ylabel('altitude [km]');
 title('log_{10} w_g corner frequency V/(2\pi L_w) [Hz]');
-if haveNom, plot(Nm.res.V, (Nm.res.h - Nm.P.launch.h)/1e3, 'w', 'LineWidth', 2); end
+if haveNom, plot(Nm.res.V, Nm.res.h/1e3, 'w', 'LineWidth', 2); end
 save_fig(fig, 'b2_level_vs_altitude_speed');
 
 %% Turbulence seen along the nominal trajectory, all severities
 if haveNom
     fig = figure('Position', [100 100 900 350]);
-    hn = Nm.res.h - Nm.P.launch.h; Vn = max(Nm.res.V, 1);
+    hn = Nm.res.h; Vn = max(Nm.res.V, 1);
     sa = zeros(3, numel(hn));
     for j = 1:3
         for i = 1:numel(hn)
