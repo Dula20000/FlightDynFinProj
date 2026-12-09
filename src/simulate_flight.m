@@ -74,7 +74,7 @@ LOG = nan(nlog, 16);
 il = 0; k = 0;
 res.reached = false; res.event = 'tmax';
 [~, aux] = rocket_deriv(t, x, veh, G.g);
-h_prev = aux.h; maxAlpha = 0; maxQ = 0;
+h_prev = aux.h; maxAlpha = 0; maxQ = 0; hMax = aux.h;
 while t < P.sim.t_max
     % 1. gust update (body axes), AGL altitude, current airspeed
     if turbOn
@@ -95,6 +95,7 @@ while t < P.sim.t_max
 
     maxAlpha = max(maxAlpha, aux.alpha);
     maxQ = max(maxQ, aux.qbar);
+    hMax = max(hMax, aux.h);
     if mod(k, opts.log_every) == 0
         il = il + 1;
         LOG(il,:) = log_row(t, x, aux, G.g);
@@ -111,7 +112,9 @@ while t < P.sim.t_max
         if P.sim.stop_at_target, break; end
     end
     vup = dot(x(4:6) - [-wE*x(2); wE*x(1); 0], x(1:3)/norm(x(1:3)));
-    if t > t_rail + 1 && vup < 0
+    % apogee: only after burnout, since a tumbling vehicle can stop climbing
+    % and then climb again while the engine is still running
+    if t > max(t_rail + 1, veh.eng.t_burn) && vup < 0
         if ~res.reached, res.event = 'apogee'; end
         break
     end
@@ -128,7 +131,7 @@ res.t = LOG(:,1); res.h = LOG(:,2); res.lat = LOG(:,3); res.lon = LOG(:,4);
 res.V = LOG(:,5); res.mach = LOG(:,6); res.alpha = LOG(:,7);
 res.qbar = LOG(:,8); res.m = LOG(:,9); res.xcg = LOG(:,10); res.xcp = LOG(:,11);
 res.gust = LOG(:,12:16);
-res.h_end = aux.h; res.t_end = t;
+res.h_end = aux.h; res.t_end = t; res.h_max = hMax;
 res.t_rail = t_rail; res.V_rail = V_rail;
 res.max_alpha = maxAlpha; res.max_qbar = maxQ;
 res.t_burn = veh.eng.t_burn; res.Isp_sl = veh.eng.Isp_sl;

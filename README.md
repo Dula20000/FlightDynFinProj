@@ -54,6 +54,18 @@ Figures go to `results/figures/` and tables to `results/`.
 | Rail elevation and azimuth | nominal +- 0.5 deg, uniform |
 | Turbulence | independent Dryden realisation per flight, one case per severity |
 
+## Results (1,700 flights, `results/part_c_summary.csv`)
+
+| Mass table read from | Turbulence | Flights | P(reach 35 km) [95% CI] | Mean 35 km point from pad | 1-sigma scatter (E, N) |
+|---|---|---|---|---|---|
+| aft (as written) | none to severe | 700 | 0 [0, 0.019 per case] | not reached | all flights tumble, max altitude 1.0 km |
+| nose | none | 100 | 1.00 [0.963, 1] | 7.16 km E, 0.01 km S | 0.50, 0.04 km |
+| nose | light | 300 | 1.00 [0.987, 1] | 7.24 km E, 0.08 km S | 0.86, 0.82 km |
+| nose | moderate | 300 | 1.00 [0.987, 1] | 7.27 km E, 0.07 km S | 1.29, 1.59 km |
+| nose | severe | 300 | 1.00 [0.987, 1] | 7.32 km E, 0.03 km S | 2.00, 2.44 km |
+
+The stable vehicle reaches 35 km about 57 s after liftoff, near 30.283 N, 97.657 W. That is roughly 7.2 km east of the stadium, which follows from the 86 deg eastward rail. Turbulence hardly moves the mean point, but the scatter grows from about 0.5 km with tolerances alone to a 95% radius of about 5.6 km in severe turbulence. Almost all of that dispersion is created in the first few kilometres of flight, where the rocket is slow and the gust angle of attack is largest (figure b3).
+
 ## Important finding: the brief's mass layout is statically unstable
 
 If the mass table is read as written (stations measured from the aft end), the CG sits 3.33 m from the aft end. The Barrowman CP is at 4.07 m. The static margin is therefore -1.85 calibres at liftoff and -2.17 at burnout, so the rocket weathercocks into a tumble right after leaving the rail. The Monte Carlo is run for that layout and also for a sensitivity case that reads the same table from the nose tip. That case gives +1.49 to +1.81 calibres of stable margin. `rocket_params('aft')` and `rocket_params('nose')` switch between the two.

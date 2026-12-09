@@ -37,7 +37,7 @@ end
 P0 = rocket_params();
 csv = fullfile(here, '..', 'results', 'part_c_summary.csv');
 fid = fopen(csv, 'w');
-fprintf(fid, 'layout,severity,N,P_reach,CI95_low,CI95_high,tumbled_frac,mean_east_km,mean_north_km,std_east_km,std_north_km,mean_lat,mean_lon,mean_t35_s,median_apogee_km_if_not_reached\n');
+fprintf(fid, 'layout,severity,N,P_reach,CI95_low,CI95_high,tumbled_frac,mean_east_km,mean_north_km,std_east_km,std_north_km,mean_lat,mean_lon,mean_t35_s,median_max_alt_km_if_not_reached\n');
 fprintf('\n%-5s %-9s %5s %8s %17s %9s %20s %16s\n', 'mass', 'severity', 'N', 'P(35km)', '95% CI', 'tumbled', 'mean E, N [km]', '1-sig E, N [km]');
 for i = 1:2
     for j = 1:4
@@ -50,7 +50,7 @@ for i = 1:2
         sE = std(R.east35(ok));  sN = std(R.north35(ok));
         mlat = mean(R.lat35(ok)); mlon = mean(R.lon35(ok));
         apo = NaN;
-        if any(~ok), apo = median(R.h_end(~ok) - P0.launch.h)/1e3; end
+        if any(~ok), apo = median(R.h_max(~ok) - P0.launch.h)/1e3; end
         fprintf('%-5s %-9s %5d %8.3f   [%5.3f, %5.3f] %9.3f   %7.2f, %7.2f   %6.2f, %6.2f\n', ...
                 layouts{i}, sevs{j}, n, p, lo, hi, mean(R.tumbled), mE, mN, sE, sN);
         fprintf(fid, '%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.5f,%.5f,%.2f,%.3f\n', ...
@@ -117,7 +117,7 @@ for j = 1:4
     key = ['aft_' sevs{j}];
     if ~isfield(C, key), continue; end
     R = C.(key);
-    hh = sort((R.h_end - P0.launch.h)/1e3);
+    hh = sort((R.h_max - P0.launch.h)/1e3);
     plot(hh, (1:numel(hh))/numel(hh), 'Color', col(j,:), 'LineWidth', 1.5);
     leg{end+1} = sevs{j}; %#ok<SAGROW>
 end

@@ -14,7 +14,7 @@ P0 = rocket_params(layout);
 P0.turb.severity = severity;
 
 reached = false(N,1); t35 = nan(N,1); lat35 = nan(N,1); lon35 = nan(N,1);
-east35 = nan(N,1); north35 = nan(N,1); V35 = nan(N,1); h_end = nan(N,1);
+east35 = nan(N,1); north35 = nan(N,1); V35 = nan(N,1); h_end = nan(N,1); h_max = nan(N,1);
 max_alpha = nan(N,1); tumbled = false(N,1); SM0 = nan(N,1);
 t_burn = nan(N,1); Isp = nan(N,1); elev = nan(N,1); az = nan(N,1);
 m0 = nan(N,1); event = cell(N,1);
@@ -25,7 +25,7 @@ for i = 1:N
     r = simulate_flight(P, struct('log_every', 100));
     reached(i) = r.reached;  t35(i) = r.t35;  lat35(i) = r.lat35;
     lon35(i) = r.lon35;  east35(i) = r.east35;  north35(i) = r.north35;
-    V35(i) = r.V35;  h_end(i) = r.h_end;  max_alpha(i) = r.max_alpha;
+    V35(i) = r.V35;  h_end(i) = r.h_end;  h_max(i) = r.h_max;  max_alpha(i) = r.max_alpha;
     tumbled(i) = r.tumbled;  SM0(i) = r.static_margin0;
     t_burn(i) = r.t_burn;  Isp(i) = r.Isp_sl;
     elev(i) = P.launch.elev;  az(i) = P.launch.az;
@@ -34,7 +34,7 @@ end
 
 R = struct('layout', layout, 'severity', severity, 'N', N, 'seed', seed, ...
     'reached', reached, 't35', t35, 'lat35', lat35, 'lon35', lon35, ...
-    'east35', east35, 'north35', north35, 'V35', V35, 'h_end', h_end, ...
+    'east35', east35, 'north35', north35, 'V35', V35, 'h_end', h_end, 'h_max', h_max, ...
     'max_alpha', max_alpha, 'tumbled', tumbled, 'SM0', SM0, ...
     't_burn', t_burn, 'Isp', Isp, 'elev', elev, 'az', az, 'm0', m0);
 R.event = event;

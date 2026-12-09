@@ -47,7 +47,7 @@ Cq = 0.5 * rho * V * A * (veh.CNa_nose*(veh.x_nose - xcg)^2 + ...
 Cp = rho * V * A * K * veh.CNa_fin * veh.fin_rm^2;
 
 CNa = veh.CNa_nose + K*veh.CNa_fin;
-info.alpha = asin(min(sa, 1));
+info.alpha = atan2(sp, vb(1));       % 0 to 180 deg, so tumbling shows
 info.mach  = mach;
 info.qbar  = qbar;
 info.CNa   = CNa;
