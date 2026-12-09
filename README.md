@@ -86,6 +86,31 @@ At altitude the thrust is T(h) = mdot V_e + (p_e - p_a(h)) A_e.
 
 The nozzle values are the instructor's back-solved numbers, so they are held fixed and the mass flow stays exact.
 
+## Results (`results/part_c_summary.csv`)
+
+Nominal flight: burnout at 26.6 s at 9.3 km and Mach 2.32 (max q 109 kPa). Apogee is 24.57 km at 80 s, 202 m west of the stadium. **The rocket does not reach 35 km in any of the 1,300 Monte Carlo flights**, which matches the instructor's note that the realistic nozzle can keep it from getting there. None of the flights tumble: the total angle of attack stays below 10 deg while the dynamic pressure is above 1 kPa.
+
+Position at apogee relative to the pad. The bounds are the 2.5th and 97.5th percentiles.
+
+| Model | Turbulence | Flights | Apogee [km]: mean (95% bounds) | East at apogee [m]: mean (95% bounds) |
+|---|---|---|---|---|
+| 2-D | none (tolerances only) | 100 | 24.60 (22.86, 26.59) | -190 (-1064, 658) |
+| 2-D | light | 300 | 24.66 (22.80, 26.59) | -221 (-1586, 1157) |
+| 2-D | moderate | 300 | 24.41 (22.75, 26.52) | -189 (-2374, 1985) |
+| 2-D | severe | 300 | 24.55 (22.73, 26.47) | -55 (-3065, 2824) |
+| 3-D | moderate | 150 | 24.58 (22.77, 26.57) | -240 (-2182, 1862); north 1-sigma 1.45 km |
+| 3-D | severe | 150 | 24.46 (22.58, 26.38) | -60 (-2850, 2934); north 1-sigma 1.80 km |
+
+How to read it:
+
+* The apogee spread (about ±1.9 km) comes almost entirely from the ±10% drag uncertainty. Turbulence barely changes it.
+* The lateral spread is set by turbulence. Most of it builds up in the first few kilometres, where the rocket is slow, the gust angle of attack is largest (figure b3) and the stable rocket weathercocks into the gust.
+* The ±0.5 deg rail tilt alone gives about ±0.9 km.
+* The mean westward offset of about 200 m is the vertical-velocity Coriolis drift.
+* In 3-D the north scatter comes out about 1.3 times larger than the east scatter. The roll and yaw gusts and the gyroscopic coupling exist only in 3-D, so this difference should be checked and defended in the report.
+
+Figures: `c1_lateral_at_apogee_hist.png` and `c2_apogee_altitude_hist.png` are the required histograms with mean (solid) and 95% bounds (dashed). `c3_joint_apogee.png` is the joint lateral-altitude distribution. `c4_apogee_scatter_3d.png` is the 3-D scatter with mean and 95% ellipse.
+
 ## File layout
 
 ```
