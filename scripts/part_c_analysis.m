@@ -49,7 +49,8 @@ for i = 1:2
         mE = mean(R.east35(ok)); mN = mean(R.north35(ok));
         sE = std(R.east35(ok));  sN = std(R.north35(ok));
         mlat = mean(R.lat35(ok)); mlon = mean(R.lon35(ok));
-        apo = median(R.h_end(~ok) - P0.launch.h)/1e3;
+        apo = NaN;
+        if any(~ok), apo = median(R.h_end(~ok) - P0.launch.h)/1e3; end
         fprintf('%-5s %-9s %5d %8.3f   [%5.3f, %5.3f] %9.3f   %7.2f, %7.2f   %6.2f, %6.2f\n', ...
                 layouts{i}, sevs{j}, n, p, lo, hi, mean(R.tumbled), mE, mN, sE, sN);
         fprintf(fid, '%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.5f,%.5f,%.2f,%.3f\n', ...
@@ -102,55 +103,37 @@ for i = 1:2
         x = x + 1;
         bar(x, p, 'FaceColor', col(j,:));
         plot([x x], [lo hi], 'k', 'LineWidth', 1.5);
-        xt{end+1} = sprintf('%s\n%s', layouts{i}, sevs{j}); %#ok<SAGROW>
+        xt{end+1} = sprintf('%s %s', layouts{i}, sevs{j}); %#ok<SAGROW>
     end
 end
-set(gca, 'XTick', 1:x, 'XTickLabel', xt); ylim([0 1.05]); grid on;
+set(gca, 'XTick', 1:x, 'XTickLabel', xt, 'XTickLabelRotation', 30); ylim([0 1.05]); grid on;
 ylabel('P(reach 35 km)'); title('Probability of reaching 35 km (95% Wilson CI)');
 save_fig(fig, 'c2_probability');
 
 %% Figure c3: apogee/maximum altitude for the as-written layout, and max alpha
 fig = figure('Position', [100 100 1000 380]);
-subplot(1,2,1); hold on;
+subplot(1,2,1); hold on; leg = {};
 for j = 1:4
     key = ['aft_' sevs{j}];
     if ~isfield(C, key), continue; end
     R = C.(key);
     hh = sort((R.h_end - P0.launch.h)/1e3);
     plot(hh, (1:numel(hh))/numel(hh), 'Color', col(j,:), 'LineWidth', 1.5);
+    leg{end+1} = sevs{j}; %#ok<SAGROW>
 end
 grid on; xlabel('maximum altitude AGL [km]'); ylabel('CDF');
-title('Masses from aft (as written): max altitude'); legend(sevs, 'Location', 'southeast');
-subplot(1,2,2); hold on;
+title('Masses from aft (as written): max altitude'); legend(leg, 'Location', 'southeast');
+subplot(1,2,2); hold on; leg = {};
 for j = 1:4
     key = ['nose_' sevs{j}];
     if ~isfield(C, key), continue; end
     R = C.(key); ok = R.reached;
     hh = sort(R.t35(ok));
     plot(hh, (1:numel(hh))/numel(hh), 'Color', col(j,:), 'LineWidth', 1.5);
+    leg{end+1} = sevs{j}; %#ok<SAGROW>
 end
 grid on; xlabel('time to 35 km [s]'); ylabel('CDF');
-title('Masses from nose: time to reach 35 km'); legend(sevs, 'Location', 'southeast');
+title('Masses from nose: time to reach 35 km'); legend(leg, 'Location', 'southeast');
 save_fig(fig, 'c3_altitude_and_time');
 
 save('-v7', fullfile(here, '..', 'results', 'part_c_merged.mat'), 'C');
-
-% ------------------------------------------------------------------------
-function [p, lo, hi] = wilson(k, n)
-z = 1.959964;
-p = k/n;
-den = 1 + z^2/n;
-mid = (p + z^2/(2*n))/den;
-hw = z*sqrt(p*(1 - p)/n + z^2/(4*n^2))/den;
-lo = max(mid - hw, 0); hi = min(mid + hw, 1);
-end
-
-function ellipse95(x, y, c)
-mu = [mean(x); mean(y)];
-S = cov(x, y);
-[E, L] = eig(S);
-th = linspace(0, 2*pi, 100);
-k = sqrt(5.991);                       % chi-square 95%, 2 dof
-pts = E*sqrt(max(L, 0))*k*[cos(th); sin(th)] + mu;
-plot(pts(1,:), pts(2,:), '-', 'Color', c, 'LineWidth', 1.5);
-end
