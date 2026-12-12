@@ -1,0 +1,175 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\graphicspath{{../results/figures/}}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\AUTHORS}{Dulran}
+
+\title{\textbf{Effect of Atmospheric Turbulence on the TREL Rocket Trajectory}\\[4pt]
+\large ASE 367K Flight Dynamics, Fall 2026, Term Project Option 2 (Acme Rocket Company)}
+\author{\AUTHORS}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We model the TREL sounding rocket launched from the half-line of Darrell K Royal--Texas Memorial Stadium and quantify how atmospheric turbulence and manufacturing tolerances disperse its trajectory. Turbulence follows the MIL-F-8785C Dryden model, discretized exactly so the gust filters stay stable at rocket speeds. Turbulence intensity is parameterized by altitude and severity, and its effect on the vehicle by flight speed. The vehicle is simulated with a 2-D longitudinal model on the rotating Earth (pitch dynamics, Barrowman aerodynamics, altitude-compensated thrust, burning point masses, Coriolis), checked against a full 3-D six-degree-of-freedom model. In 1,300 Monte Carlo flights the rocket never reaches 35~km. The mean apogee is 24.6~km with 95\% bounds of 22.7 to 26.6~km, set mainly by drag uncertainty. The lateral position at apogee is set by turbulence: its 95\% band grows from $\pm$0.9~km with tolerances alone to about $\pm$3~km in severe turbulence, centred slightly west of the stadium by the Coriolis drift.
+\end{abstract}
+
+\section{Introduction}
+Acme Rocket Company asked whether, and where, the TREL rocket would reach 35~km when launched from the stadium at 30.28\textdegree{}N, 97.73\textdegree{}W. The tasks are (a) a turbulence model, (b) a parametric scheme for turbulence level against altitude and flight speed, (c) a Monte Carlo study on a rotating Earth, and (d) this report. Following the course updates, we report the lateral position at apogee and, because the rocket does not reach 35~km, the apogee altitude, each with its mean and 95\% bounds. All code is MATLAB with no toolboxes and is available in the project repository.
+
+\section{Vehicle and propulsion}
+\paragraph{Geometry and mass.} The rocket is 8.0~m long: a 1.2~m tangent ogive nose, a 6.0~m body of diameter $d=0.4$~m and a 0.8~m engine section. The four trapezoidal fins have root chord 0.8~m and tip chord 0.7~m. Figure~1 of the brief dimensions them at 45\textdegree, so the tip-to-tip span is $0.8\sqrt2=1.131$~m and the exposed semi-span is $s=0.366$~m. The 21 point masses of the brief (439~kg, stations measured from the aft end) give a liftoff CG 3.33~m from the aft end. The fuel (70~kg at 2.3~m) and oxidizer (120~kg at 4.2~m) drain at the same fractional rate, so mass, CG and pitch inertia $I_{yy}=\sum m_i (x_i-x_{cg})^2$ vary during the burn: the CG moves to 3.20~m and $I_{yy}$ falls from 1393 to 1224~kg\,m$^2$.
+
+\paragraph{Engine.} With the nozzle data from the course update (exit and throat diameters 15.4 and 8.1~cm, area ratio $\varepsilon=3.615$, $\gamma=1.23$, $\mathcal{M}=23$~g/mol, $T_t=2800$~K, $p_e=101{,}325$~Pa) the exit Mach number follows from the area relation, and then
+\begin{equation}
+\frac{p_e}{p_t}=\Bigl(1+\tfrac{\gamma-1}{2}M_e^2\Bigr)^{-\frac{\gamma}{\gamma-1}},\quad
+\dot m=\frac{A^*p_t}{\sqrt{T_t}}\sqrt{\frac{\gamma}{R}}\Bigl(\frac{\gamma+1}{2}\Bigr)^{-\frac{\gamma+1}{2(\gamma-1)}},\quad
+V_e=M_e\sqrt{\gamma R T_e}.
+\end{equation}
+This gives $M_e=2.584$, $p_t=2.133$~MPa, $V_e=2168$~m/s and $\dot m=7.148$~kg/s, so $\dot m V_e=15.50$~kN matches the specified sea-level thrust. The sea-level and vacuum $I_{sp}$ are 221~s and 248~s, and the 190~kg of propellant burns for 26.6~s. At altitude the thrust is $T(h)=\dot m V_e+(p_e-p_a(h))A_e$ with $p_a$ from the 1976 U.S. Standard Atmosphere.
+
+\paragraph{Aerodynamics (Barrowman).} The nose contributes $C_{N_\alpha}=2$ at $0.466L_n$ from the tip. The fins contribute
+\begin{equation}
+C_{N_\alpha,f}=\Bigl(1+\frac{R}{s+R}\Bigr)\frac{4N(s/d)^2}{1+\sqrt{1+\bigl(2l_f/(c_r+c_t)\bigr)^2}}=8.57,
+\end{equation}
+centred 6.21~m from the tip. The combined CP is 2.86~m from the aft end, so the static margin is $+1.19$ calibres at liftoff and $+0.86$ at burnout. The fin slope is corrected for compressibility (lifting-line with $\beta$ below Mach 1, Ackeret capped at the slender-wing limit above), which for these low aspect-ratio fins changes it by only a few percent up to Mach~3. A crossflow term handles large angles. Pitch damping is $C_q=\tfrac12\rho V A\sum_i C_{N_\alpha,i}(x_i-x_{cg})^2$ plus jet damping $\dot m\,x_{cg}^2$. The zero-lift drag is the Barrowman component build-up as implemented in the OpenRocket documentation (Niskanen, 2013): turbulent skin friction with compressibility and roughness limits, nose pressure drag, fin leading and trailing edge drag, and base drag reduced by the nozzle exit area while the engine burns. It gives $C_D\approx0.37$ subsonic, a peak of 0.61 near Mach 1.2 and 0.40 at Mach~3.
+
+\section{Turbulence model (part a)}
+Turbulence is the MIL-F-8785C Dryden model given in lecture. Each translational gust is an Ornstein--Uhlenbeck process, $\mathrm{d}u_g=-a_u u_g\,\mathrm{d}t+\sigma_u\sqrt{2a_u}\,\mathrm{d}W$ with $a_u=V/L_u$ (likewise $v_g$, $w_g$). The roll gust is an O-U process with $a_p=\pi V/(4b_p)$ and $\sigma_p=0.954\,\sigma_w/(L_w b_p^2)^{1/3}$. The pitch and yaw gusts filter the rate of change of $w_g$ and $v_g$:
+\begin{equation}
+q_g=-\frac{\pi}{4b}\,\frac{s}{s+\pi V/(4b)}\,w_g,\qquad r_g=\frac{\pi}{3b}\,\frac{s}{s+\pi V/(3b)}\,v_g .
+\end{equation}
+As the course update directs, $b$ is the rocket length (8~m) for $q_g$ and $r_g$, and the fin span for $p_g$.
+
+\paragraph{Exact discretization.} The Euler--Maruyama form $x_{k+1}=(1-ah)x_k+\sigma\sqrt{2ah}\,\eta_k$ is unstable once $ah>2$. At 1000~m/s the roll gust has $a_ph\approx7$ for $h=0.01$~s, and Figure~\ref{fig:a}(b) shows that recursion diverging within a second. We therefore use the exact transition of each linear SDE over a step with $V$ held constant,
+\begin{equation}
+x_{k+1}=e^{-ah}x_k+\sigma\sqrt{1-e^{-2ah}}\;\eta_k ,
+\end{equation}
+which keeps the stationary variance $\sigma^2$ for any $ah$. For $q_g$ we write $q_g=-\tfrac{\pi}{4b}(w_g-c\,z)$ with $\dot z=w_g-cz$ and $c=\pi V/(4b)$, and propagate $(w_g,z)$ jointly with its exact $2\times2$ transition and noise covariance (the same for $r_g$). At 150~m/s and 1~km in moderate turbulence, the sample RMS of all six gusts matches theory to within 3\% (for example $q_g$: 0.0422 against 0.0425~rad/s), and the simulated spectra follow the Dryden shape (Figure~\ref{fig:a}(a)).
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.53\textwidth}\includegraphics[width=\linewidth]{a2_gust_psd}\caption{Simulated and Dryden PSD of $u_g$, $v_g$, $w_g$.}\end{subfigure}\hfill
+\begin{subfigure}{0.45\textwidth}\includegraphics[width=\linewidth]{a3_exact_vs_euler}\caption{Euler--Maruyama against exact at 1000~m/s.}\end{subfigure}
+\caption{Verification of the gust generator.}\label{fig:a}
+\end{figure}
+
+\section{Turbulence level against altitude and speed (part b)}
+A severity class sets two parameters: the low-altitude wind $W_{20}$ (15, 30 and 45~kt for light, moderate and severe) and the exceedance probability for the high-altitude chart of MIL-HDBK-1797 ($10^{-2}$, $10^{-3}$, $10^{-5}$). Below 1000~ft, $\sigma_w=0.1W_{20}$, $\sigma_u=\sigma_v=\sigma_w/(0.177+0.000823h)^{0.4}$, $L_w=h$ and $L_u=L_v=h/(0.177+0.000823h)^{1.2}$. Above 2000~ft, $L=1750$~ft and $\sigma(h)$ is read from the chart. Between the two the values are interpolated linearly, and the chart is tapered to zero between 80,000 and 100,000~ft. Figure~\ref{fig:b}(a) shows the result: light turbulence dies out by about 12~km, moderate by 18~km, while severe turbulence persists to about 30~km.
+
+Flight speed does not change the gust intensities, but it sets how the vehicle experiences them. The temporal bandwidth is $V/L$ (and $\pi V/4b$ for the rotary gusts), and the gust angle of attack is $\sigma_\alpha=\tan^{-1}(\sigma_w/V)$. Along the nominal flight (Figure~\ref{fig:b}(b)) $\sigma_\alpha$ is largest just off the rail, several degrees at 30~m/s, and falls below 1\textdegree{} within about 10~s as the rocket accelerates. The rise near apogee in severe turbulence happens at negligible dynamic pressure and has no effect on the trajectory. Turbulence therefore matters mostly in the first few kilometres of flight.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{\textwidth}\centering\includegraphics[width=0.85\linewidth]{b1_intensity_vs_altitude}\caption{RMS gust against altitude (solid $w$, dashed $u$, $v$), the lowest kilometre, and scale lengths.}\end{subfigure}\\[4pt]
+\begin{subfigure}{\textwidth}\centering\includegraphics[width=0.85\linewidth]{b3_level_along_trajectory}\caption{Gust angle of attack and airspeed along the nominal flight.}\end{subfigure}
+\caption{Turbulence level as a function of altitude, severity and flight speed.}\label{fig:b}
+\end{figure}
+
+\section{Flight dynamics model}
+\paragraph{2-D longitudinal model.} The baseline model is confined to the east-up plane through the launch site, as the course requests. The states are the east and up position and velocity relative to the rotating Earth, the pitch angle $\theta$ and the pitch rate $q$:
+\begin{equation}
+m\dot{\mathbf v}=(T+F_x)\hat{\mathbf x}_b+F_z\hat{\mathbf z}_b-m g(h)\hat{\mathbf u}+m\mathbf a_{cor},\qquad
+I_{yy}\dot q=M_{aero}-C_q(q-q_g)-\dot m x_{cg}^2 q .
+\end{equation}
+$F_x$, $F_z$ and $M_{aero}$ come from the Barrowman terms above, evaluated with the air-relative body velocity after subtracting $u_g$ and $w_g$. Gravity falls off as $g_{lat}(R/(R+h))^2$, with the centrifugal term absorbed in $g_{lat}=9.793$~m/s$^2$. In the plane, $-2\boldsymbol\Omega\times\mathbf v$ gives $a_E=-2\omega_E\cos\phi\,v_U$, which drifts the rocket west while it climbs, and the much smaller Eötvös term $a_U=2\omega_E\cos\phi\,v_E$. The out-of-plane component is dropped. The rocket leaves a 10~m vertical rail.
+
+\paragraph{Integration.} Each 0.02~s step updates the gusts exactly, then uses Strang splitting as suggested in the tips: a half step of the exact exponential solution of the damping equation, $q\leftarrow q_{eq}+(q-q_{eq})e^{-C h/(2I_{yy})}$, a classical RK4 step for everything else, and a second damping half step. Halving the step changes the apogee by less than 5~m.
+
+\paragraph{3-D model and consistency check.} We also built a quaternion 6-DOF model in an Earth-centred inertial frame with J2 gravity, WGS-84 geodesy, a co-rotating atmosphere and all six gust components. With the lateral inputs ($v_g$, $p_g$, $r_g$ and the north rail tilt) removed, it recovers the 2-D result: apogee 24.575 against 24.574~km, and 204 against 202~m west. This supports both models.
+
+\paragraph{Nominal flight.} Without turbulence or tolerances the rocket burns out at 26.6~s at 9.3~km and Mach 2.32, after a peak dynamic pressure of 109~kPa. It reaches apogee at 24.57~km after 80~s, 202~m west of the stadium (Figure~\ref{fig:nom}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{c0_nominal_flight}
+\caption{Nominal 2-D flight. The dashed red line in the altitude panel is the 3-D model with lateral inputs removed. CG and CP are measured from the aft end.}\label{fig:nom}
+\end{figure}
+
+\section{Monte Carlo study (part c)}
+Each flight draws the inputs in Table~\ref{tab:mc} independently. Uniform distributions are used because a $\pm$ tolerance fixes only the bounds, and the lecture recommends uniform sampling for dimensional tolerances. The drag factor and rail tilt are not given in the brief, so we chose reasonable ranges as the tips allow. The nozzle values were back-solved by the instructor and are held fixed, so the mass flow stays exact. Each flight also gets an independent turbulence history. We ran 100 flights without turbulence and 300 each for light, moderate and severe turbulence in 2-D, plus 150 each for moderate and severe in 3-D.
+
+\begin{table}[h]
+\centering\small
+\caption{Monte Carlo inputs (all uniform, drawn once per flight).}\label{tab:mc}
+\begin{tabular}{lll}
+\toprule
+Quantity & Range & Basis\\
+\midrule
+Every Figure 1 dimension & nominal $\pm$2~mm & brief\\
+Every mass location (21) & nominal $\pm$2~mm & brief\\
+Every mass (21) & nominal $\pm$0.1~kg & brief\\
+Drag scale factor & 0.9 to 1.1 & accuracy of the build-up method\\
+Rail tilt from vertical & $\pm$0.5\textdegree{} east (and north in 3-D) & assumed launcher alignment\\
+Turbulence & Dryden, new white noise each step & severity case\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Sample size.} The brief does not fix $N$. With 300 flights the standard error of the mean apogee is $1.13/\sqrt{300}=0.07$~km and that of the mean lateral position in severe turbulence is 0.09~km. Figure~\ref{fig:conv} shows the running mean and 95\% bounds settling well before 300 flights.
+
+\paragraph{Results.} No flight reaches 35~km (the 95\% Wilson upper limit on that probability is 1.3\% per 2-D case). No flight tumbles: the total angle of attack stays below 10\textdegree{} whenever the dynamic pressure exceeds 1~kPa. Table~\ref{tab:res} and Figures~\ref{fig:hist} and \ref{fig:3d} give the apogee statistics.
+
+\begin{table}[h]
+\centering\small
+\caption{Position at apogee relative to the launch site. Bounds are the 2.5th and 97.5th percentiles.}\label{tab:res}
+\begin{tabular}{llrcc}
+\toprule
+Model & Turbulence & $N$ & Apogee [km]: mean (95\% bounds) & East at apogee [km]: mean (95\% bounds)\\
+\midrule
+2-D & none & 100 & 24.60 (22.86, 26.59) & $-0.19$ ($-1.06$, 0.66)\\
+2-D & light & 300 & 24.66 (22.80, 26.59) & $-0.22$ ($-1.59$, 1.16)\\
+2-D & moderate & 300 & 24.41 (22.75, 26.52) & $-0.19$ ($-2.37$, 1.98)\\
+2-D & severe & 300 & 24.55 (22.73, 26.47) & $-0.06$ ($-3.07$, 2.82)\\
+3-D & moderate & 150 & 24.58 (22.77, 26.57) & $-0.24$ ($-2.18$, 1.86)\\
+3-D & severe & 150 & 24.46 (22.58, 26.38) & $-0.06$ ($-2.85$, 2.93)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{c1_lateral_at_apogee_hist}\caption{Lateral (east) position at apogee.}\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{c2_apogee_altitude_hist}\caption{Apogee altitude.}\end{subfigure}
+\caption{2-D Monte Carlo histograms by severity (none, light, moderate, severe, left to right and top to bottom). The solid line is the mean and the dashed lines are the 95\% bounds.}\label{fig:hist}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.40\textwidth}\includegraphics[width=\linewidth]{c4_apogee_scatter_3d}\caption{3-D position at apogee with 95\% ellipses.}\label{fig:3d}\end{subfigure}\hfill
+\begin{subfigure}{0.58\textwidth}\includegraphics[width=\linewidth]{c5_convergence}\caption{Convergence with $N$, 2-D severe case.}\label{fig:conv}\end{subfigure}
+\caption{3-D dispersion and Monte Carlo convergence.}
+\end{figure}
+
+\section{Discussion}
+\begin{itemize}
+\item \textbf{Altitude.} The apogee band of about $\pm$1.9~km is nearly the same in every turbulence case, so it is set by the $\pm$10\% drag uncertainty rather than by turbulence. Gust drag losses are second order because the gust angles are small once the rocket is fast. Apogee is very sensitive to the drag model, which is the main reason different teams will report different apogees.
+\item \textbf{Lateral position.} The lateral band grows from $\pm$0.9~km (tolerances and rail tilt only) to about $\pm$3~km in severe turbulence. A statically stable rocket turns into the relative wind, so a horizontal gust in the first seconds, when $\sigma_\alpha$ is largest, tilts the flight path and that tilt is carried to apogee. The mean offset of about 0.2~km west is the Coriolis drift from the vertical velocity. In severe turbulence it is smaller than the Monte Carlo uncertainty of the mean ($\pm$0.18~km at 95\%).
+\item \textbf{3-D extension.} The 3-D model reproduces the 2-D altitude statistics and east-west spread. Its north-south spread is 1.2 to 1.4 times its east-west spread. The likely cause is the roll and yaw gusts and the coupling between the axes, which exist only in 3-D. We did not isolate it further.
+\item \textbf{Limitations.} There is no mean wind profile, no thrust misalignment, no propellant slosh, and the tank CG is fixed as the propellant drains. The Barrowman model is linear in angle of attack apart from the crossflow term. The fin compressibility correction and the drag build-up are engineering estimates.
+\end{itemize}
+
+\section{Conclusions}
+The exactly discretized Dryden generator reproduces the theoretical gust statistics and stays stable at rocket speeds where the Euler form diverges. Turbulence intensity depends on altitude and severity, while flight speed sets the bandwidth and, through $\sigma_\alpha=\tan^{-1}(\sigma_w/V)$, how strongly the rocket responds, which makes the first few kilometres the critical part of the flight. With the corrected fin span the TREL rocket is statically stable ($+1.19$ to $+0.86$ calibres). With the course nozzle it does not reach 35~km: in 1,300 Monte Carlo flights the apogee is $24.6$~km with 95\% bounds of 22.7 to 26.6~km, reached about 80~s after launch. At apogee it is within about 3~km of the stadium horizontally even in severe turbulence, and its mean position is slightly west because of the Coriolis effect.
+
+\section*{References}
+\small
+\begin{enumerate}[label={[\arabic*]},leftmargin=*]
+\item U.S. Department of Defense, \emph{MIL-F-8785C, Flying Qualities of Piloted Airplanes}, 1980; and \emph{MIL-HDBK-1797}, 1997.
+\item J. S. Barrowman, \emph{The Practical Calculation of the Aerodynamic Characteristics of Slender Finned Vehicles}, M.S. thesis, Catholic University of America, 1967.
+\item S. Niskanen, \emph{OpenRocket Technical Documentation}, version 13.05, 2013.
+\item NASA Glenn Research Center, \emph{Rocket Thrust Summary}, \url{https://www.grc.nasa.gov/www/k-12/airplane/rktthsum.html}.
+\item NOAA, NASA and USAF, \emph{U.S. Standard Atmosphere, 1976}.
+\item A. Kendall, ASE 367K lectures W13-L01, W13-L02 and W15-L01 (project tips), The University of Texas at Austin, 2026.
+\end{enumerate}
+\end{document}
