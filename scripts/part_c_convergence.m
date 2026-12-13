@@ -19,9 +19,16 @@ for k = 1:2
         se(i) = std(yi)/sqrt(N(i));
     end
     subplot(1,2,k);
-    plot(N, m, 'k', N, m + 1.96*se, 'k:', N, m - 1.96*se, 'k:', N, lo, 'r--', N, hi, 'r--', 'LineWidth', 1.2);
-    grid on; xlabel('number of flights N'); ylabel(q{k,2});
-    title(sprintf('Severe: mean (black, with 95%% CI) and 95%% bounds (red)'));
+    hm = plot(N, m, '-', 'Color', [0 0 0], 'LineWidth', 2.5); hold on;
+    hc = plot(N, m + 1.96*se, '-', 'Color', [0 0.3 0.85], 'LineWidth', 2);
+    plot(N, m - 1.96*se, '-', 'Color', [0 0.3 0.85], 'LineWidth', 2);
+    hb = plot(N, lo, '-', 'Color', [0.8 0 0], 'LineWidth', 2.5);
+    plot(N, hi, '-', 'Color', [0.8 0 0], 'LineWidth', 2.5);
+    grid on; xlabel('number of flights N', 'FontSize', 13); ylabel(q{k,2}, 'FontSize', 13);
+    set(gca, 'FontSize', 12, 'LineWidth', 1);
+    % Line key is given in the report caption: black mean, blue 95% CI of
+    % the mean, red 2.5 and 97.5 percentiles.
+    title('Severe turbulence', 'FontSize', 13);
     fprintf('%s: N = %d, mean %.3f +- %.3f (95%% CI), bounds [%.3f, %.3f]\n', ...
             q{k,2}, n, m(end), 1.96*se(end), lo(end), hi(end));
 end

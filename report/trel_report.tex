@@ -7,6 +7,7 @@
 \usepackage{subcaption}
 \usepackage[hidelinks]{hyperref}
 \usepackage{enumitem}
+\usepackage{float}
 \setlist{itemsep=1pt,topsep=3pt}
 \graphicspath{{../results/figures/}}
 \captionsetup{font=small,labelfont=bf}
@@ -97,7 +98,7 @@ $F_x$, $F_z$ and $M_{aero}$ come from the Barrowman terms above, evaluated with 
 \section{Monte Carlo study (part c)}
 Each flight draws the inputs in Table~\ref{tab:mc} independently. Uniform distributions are used because a $\pm$ tolerance fixes only the bounds, and the lecture recommends uniform sampling for dimensional tolerances. The drag factor and rail tilt are not given in the brief, so we chose reasonable ranges as the tips allow. The nozzle values were back-solved by the instructor and are held fixed, so the mass flow stays exact. Each flight also gets an independent turbulence history. We ran 100 flights without turbulence and 300 each for light, moderate and severe turbulence.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \caption{Monte Carlo inputs (all uniform, drawn once per flight).}\label{tab:mc}
 \begin{tabular}{lll}
@@ -116,9 +117,9 @@ Turbulence & Dryden, new white noise each step & severity case\\
 
 \paragraph{Sample size.} The brief does not fix $N$. With 300 flights the standard error of the mean apogee is $1.13/\sqrt{300}=0.07$~km and that of the mean lateral position in severe turbulence is 0.09~km. Figure~\ref{fig:conv} shows the running mean and 95\% bounds settling well before 300 flights.
 
-\paragraph{Results.} No flight reaches 35~km (the 95\% Wilson upper limit on that probability is 1.3\% per case). No flight tumbles: the total angle of attack stays below 10\textdegree{} whenever the dynamic pressure exceeds 1~kPa. Table~\ref{tab:res} and Figure~\ref{fig:hist} give the apogee statistics.
+\paragraph{Results.} No flight reaches 35~km (the 95\% Wilson upper limit on that probability is 1.3\% per case). No flight tumbles: the total angle of attack stays below 10\textdegree{} whenever the dynamic pressure exceeds 1~kPa. Table~\ref{tab:res} and Figures~\ref{fig:hist} and \ref{fig:histh} give the apogee statistics.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \caption{Position at apogee relative to the launch site. Bounds are the 2.5th and 97.5th percentiles.}\label{tab:res}
 \begin{tabular}{lrcc}
@@ -133,17 +134,22 @@ severe & 300 & 24.55 (22.73, 26.47) & $-0.06$ ($-3.07$, 2.82)\\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
-\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{c1_lateral_at_apogee_hist}\caption{Lateral (east) position at apogee.}\end{subfigure}\hfill
-\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{c2_apogee_altitude_hist}\caption{Apogee altitude.}\end{subfigure}
-\caption{2-D Monte Carlo histograms by severity (none, light, moderate, severe, left to right and top to bottom). The solid line is the mean and the dashed lines are the 95\% bounds.}\label{fig:hist}
+\includegraphics[width=\textwidth]{c1_lateral_at_apogee_hist}
+\caption{Lateral (east) position at apogee by turbulence severity (none, light, moderate, severe, left to right and top to bottom). The solid line is the mean and the dashed lines are the 95\% bounds.}\label{fig:hist}
 \end{figure}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.62\textwidth]{c5_convergence}
-\caption{Monte Carlo convergence with $N$ for the severe turbulence case: running mean and 95\% bounds.}\label{fig:conv}
+\includegraphics[width=\textwidth]{c2_apogee_altitude_hist}
+\caption{Apogee altitude by turbulence severity, arranged as in Figure~\ref{fig:hist}. The solid line is the mean and the dashed lines are the 95\% bounds.}\label{fig:histh}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{c5_convergence}
+\caption{Monte Carlo convergence with $N$ for the severe turbulence case. Black: running mean. Blue: 95\% confidence interval of the mean. Red: running 2.5th and 97.5th percentiles.}\label{fig:conv}
 \end{figure}
 
 \section{Discussion}
