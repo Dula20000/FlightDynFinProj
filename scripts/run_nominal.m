@@ -39,8 +39,8 @@ res = r2;
 save('-v7', fullfile(outdir, 'nominal.mat'), 'P', 'res', 'r3');
 
 fig = figure('Position', [100 100 1000 600]);
-subplot(2,3,1); plot(r2.t, r2.h/1e3, 'k', r3.t, (r3.h - P.launch.h)/1e3, 'r--', 'LineWidth', 1.5);
-grid on; xlabel('t [s]'); ylabel('altitude [km]'); legend('2-D', '3-D planar', 'Location', 'southeast');
+subplot(2,3,1); plot(r2.t, r2.h/1e3, 'k', 'LineWidth', 1.5);
+grid on; xlabel('t [s]'); ylabel('altitude [km]');
 subplot(2,3,2); plot(r2.t, r2.mach, 'k', 'LineWidth', 1.5); grid on; xlabel('t [s]'); ylabel('Mach');
 subplot(2,3,3); plot(r2.t, rad2deg(r2.theta), 'k', 'LineWidth', 1.5); grid on;
 xlabel('t [s]'); ylabel('pitch angle \theta [deg]');
