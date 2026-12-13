@@ -50,7 +50,7 @@ Turbulence is the MIL-F-8785C Dryden model given in lecture. Each translational 
 \begin{equation}
 q_g=-\frac{\pi}{4b}\,\frac{s}{s+\pi V/(4b)}\,w_g,\qquad r_g=\frac{\pi}{3b}\,\frac{s}{s+\pi V/(3b)}\,v_g .
 \end{equation}
-As the course update directs, $b$ is the rocket length (8~m) for $q_g$ and $r_g$, and the fin span for $p_g$.
+As the announcement directs, $b$ is the rocket length (8~m) for $q_g$ and $r_g$, and the fin span for $p_g$.
 
 \paragraph{Exact discretization.} The Euler--Maruyama form $x_{k+1}=(1-ah)x_k+\sigma\sqrt{2ah}\,\eta_k$ is unstable once $ah>2$. At 1000~m/s the roll gust has $a_ph\approx7$ for $h=0.01$~s, and Figure~\ref{fig:a}(b) shows that recursion diverging within a second. We therefore use the exact transition of each linear SDE over a step with $V$ held constant,
 \begin{equation}
