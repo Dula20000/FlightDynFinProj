@@ -80,10 +80,13 @@ for k = 1:n2
     Pe(k,:) = Ge.g([4 5]); Px(k,:) = Gx.g([4 5]);
 end
 fig = figure('Position', [100 100 900 350]);
-subplot(1,2,1); semilogy((1:n2)*dt2, abs(Pe(:,1)) + eps, 'r', (1:n2)*dt2, abs(Px(:,1)) + eps, 'k');
-grid on; xlabel('time [s]'); ylabel('|p_g| [rad/s]'); legend('Euler-Maruyama', 'exact', 'Location', 'northwest');
+% The Euler roll gust grows by about 230 decades, more than a log axis can
+% label legibly, so this panel plots the exponent on a linear axis.
+subplot(1,2,1); plot((1:n2)*dt2, log10(abs(Pe(:,1)) + eps), 'r', (1:n2)*dt2, log10(abs(Px(:,1)) + eps), 'k');
+grid on; xlabel('time [s]'); ylabel('log_{10} |p_g|, p_g in rad/s'); legend('Euler-Maruyama', 'exact', 'Location', 'northwest');
 title('Roll gust, V = 1000 m/s');
 subplot(1,2,2); semilogy((1:n2)*dt2, abs(Pe(:,2)) + eps, 'r', (1:n2)*dt2, abs(Px(:,2)) + eps, 'k');
+ylim([1e-4 1]); set(gca, 'YTick', 10.^(-4:0), 'YMinorTick', 'off');
 grid on; xlabel('time [s]'); ylabel('|q_g| [rad/s]'); title('Pitch gust, V = 1000 m/s');
 save_fig(fig, 'a3_exact_vs_euler');
 fprintf('  Euler |p_g| after %.1f s: %.3g rad/s, exact: %.3g rad/s\n', n2*dt2, abs(Pe(end,1)), abs(Px(end,1)));
