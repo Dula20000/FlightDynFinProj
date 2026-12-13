@@ -11,7 +11,7 @@
 \setlist{itemsep=1pt,topsep=3pt}
 \graphicspath{{../results/figures/}}
 \captionsetup{font=small,labelfont=bf}
-\newcommand{\AUTHORS}{Group 7\\[4pt] Ciara Aguilera \quad Juan Arellano \quad Evelyn Flores \quad Nishita Kar \quad Dulran Kariyawasam}
+\newcommand{\AUTHORS}{Group 7\\[4pt] Ciara Aguilera \quad Juan Arellano \quad Evelyn Flores \quad Nishita Kar \quad Dulran Kariyawasam\\[4pt] Code Repository: \url{https://github.com/Dula20000/FlightDynFinProj/}}
 
 \title{\textbf{Effect of Atmospheric Turbulence on the TREL Rocket Trajectory}\\[4pt]
 \large ASE 367K Flight Dynamics, Fall 2026, Term Project Option 2 (Acme Rocket Company)}
@@ -22,16 +22,16 @@
 \maketitle
 
 \begin{abstract}
-We model the TREL sounding rocket launched from the half-line of Darrell K Royal--Texas Memorial Stadium and quantify how atmospheric turbulence and manufacturing tolerances disperse its trajectory. Turbulence follows the MIL-F-8785C Dryden model, discretized exactly so the gust filters stay stable at rocket speeds. Turbulence intensity is parameterized by altitude and severity, and its effect on the vehicle by flight speed. The vehicle is simulated with a 2-D longitudinal model on the rotating Earth (pitch dynamics, Barrowman aerodynamics, altitude-compensated thrust, burning point masses, Coriolis). In 1,000 Monte Carlo flights the rocket never reaches 35~km. The mean apogee is 24.5~km with 95\% bounds of 22.8 to 26.6~km, set mainly by drag uncertainty. The lateral position at apogee is set by turbulence: its 95\% band grows from $\pm$0.9~km with tolerances alone to about $\pm$3~km in severe turbulence, centred slightly west of the stadium by the Coriolis drift.
+We model the TREL rocket launched from the half-line of Darrell K Royal--Texas Memorial Stadium and quantify how atmospheric turbulence and manufacturing tolerances disperse its trajectory. Turbulence follows the MIL-F-8785C Dryden model, discretized exactly so the gust filters stay stable at rocket speeds. Turbulence intensity is parameterized by altitude and severity, and its effect on the vehicle by flight speed. The vehicle is simulated with a 2-D longitudinal model on the rotating Earth (pitch dynamics, Barrowman aerodynamics, altitude-compensated thrust, burning point masses, Coriolis). In 1,000 Monte Carlo flights the rocket never reaches 35~km. The mean apogee is 24.5~km with 95\% bounds of 22.8 to 26.6~km, set mainly by drag uncertainty. The lateral position at apogee is set by turbulence: its 95\% band grows from $\pm$0.9~km with tolerances alone to about $\pm$3~km in severe turbulence, centred slightly west of the stadium by the Coriolis drift.
 \end{abstract}
 
 \section{Introduction}
-Acme Rocket Company asked whether, and where, the TREL rocket would reach 35~km when launched from the stadium at 30.28\textdegree{}N, 97.73\textdegree{}W. The tasks are (a) a turbulence model, (b) a parametric scheme for turbulence level against altitude and flight speed, (c) a Monte Carlo study on a rotating Earth, and (d) this report. Following the course updates, we report the lateral position at apogee and, because the rocket does not reach 35~km, the apogee altitude, each with its mean and 95\% bounds. All code is MATLAB with no toolboxes and is available in the project repository.
+Acme Rocket Company asked whether, and where, the TREL rocket would reach 35~km when launched from the stadium at 30.28\textdegree{}N, 97.73\textdegree{}W. The tasks are (a) a turbulence model, (b) a parametric scheme for turbulence level against altitude and flight speed, (c) a Monte Carlo study on a rotating Earth, and (d) this report. The report contains the lateral position at apogee and, given that the rocket does not reach 35~km, the apogee altitude, each with its mean and 95\% bounds. All code is MATLAB and available in the aforementioned project repository.
 
 \section{Vehicle and propulsion}
 \paragraph{Geometry and mass.} The rocket is 8.0~m long: a 1.2~m tangent ogive nose, a 6.0~m body of diameter $d=0.4$~m and a 0.8~m engine section. The four trapezoidal fins have root chord 0.8~m and tip chord 0.7~m. Figure~1 of the brief dimensions them at 45\textdegree, so the tip-to-tip span is $0.8\sqrt2=1.131$~m and the exposed semi-span is $s=0.366$~m. The 21 point masses of the brief (439~kg, stations measured from the aft end) give a liftoff CG 3.33~m from the aft end. The fuel (70~kg at 2.3~m) and oxidizer (120~kg at 4.2~m) drain at the same fractional rate, so mass, CG and pitch inertia $I_{yy}=\sum m_i (x_i-x_{cg})^2$ vary during the burn: the CG moves to 3.20~m and $I_{yy}$ falls from 1393 to 1224~kg\,m$^2$.
 
-\paragraph{Engine.} With the nozzle data from the course update (exit and throat diameters 15.4 and 8.1~cm, area ratio $\varepsilon=3.615$, $\gamma=1.23$, $\mathcal{M}=23$~g/mol, $T_t=2800$~K, $p_e=101{,}325$~Pa) the exit Mach number follows from the area relation, and then
+\paragraph{Engine.} With the nozzle data from the announcement (exit and throat diameters 15.4 and 8.1~cm, area ratio $\varepsilon=3.615$, $\gamma=1.23$, $\mathcal{M}=23$~g/mol, $T_t=2800$~K, $p_e=101{,}325$~Pa) the exit Mach number follows from the area relation, and then
 \begin{equation}
 \frac{p_e}{p_t}=\Bigl(1+\tfrac{\gamma-1}{2}M_e^2\Bigr)^{-\frac{\gamma}{\gamma-1}},\quad
 \dot m=\frac{A^*p_t}{\sqrt{T_t}}\sqrt{\frac{\gamma}{R}}\Bigl(\frac{\gamma+1}{2}\Bigr)^{-\frac{\gamma+1}{2(\gamma-1)}},\quad
